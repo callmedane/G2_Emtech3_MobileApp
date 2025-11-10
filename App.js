@@ -1,202 +1,71 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Modal,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import React, { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import Login from './pages/Login';
+import Signup from './pages/Signup';
+import Home from './pages/Home';
+import History from './pages/History';
+import About from './pages/About';
 
 export default function App() {
-  const [inputA, setInputA] = useState("");
-  const [inputB, setInputB] = useState("");
-  const [gate, setGate] = useState("");
-  const [result, setResult] = useState("");
-  const [solution, setSolution] = useState("");
-  const [menuVisible, setMenuVisible] = useState(false);
+  const [route, setRoute] = useState('login'); // 'login' | 'signup' | 'home' | 'history'
+  const [user, setUser] = useState(null);
 
-  // Compute logic gate result with validation
-  const handleCompute = (type) => {
-    if (inputA !== "0" && inputA !== "1") {
-      alert("Input A must be 0 or 1!");
-      return;
-    }
+  useEffect(() => {
+    // try to auto-login if a user exists
+    const load = async () => {
+      try {
+        const raw = await AsyncStorage.getItem('user');
+        if (raw) {
+          const u = JSON.parse(raw);
+          // ensure avatarUrl exists for older users; use a cute non-human illustration from DiceBear
+          if (!u.avatarUrl) {
+            const seed = u.email || Date.now().toString();
+            u.avatarUrl = `https://api.dicebear.com/6.x/croodles/png?seed=${encodeURIComponent(seed)}&size=120`;
+            await AsyncStorage.setItem('user', JSON.stringify(u));
+          }
+          setUser(u);
+          setRoute('home');
+        }
+      } catch (err) {
+        console.error('Failed to read user', err);
+      }
+    };
+    load();
+  }, []);
 
-    if (type !== "NOT" && (inputB !== "0" && inputB !== "1")) {
-      alert("Input B must be 0 or 1!");
-      return;
-    }
-
-    const a = inputA === "1";
-    const b = inputB === "1";
-    let res;
-    let exp;
-
-    switch (type) {
-      case "AND":
-        res = a && b;
-        exp = `AND gate: Output is 1 only if both inputs are 1.\nFormula: A • B\nTruth Table: 
-A B | Output
-0 0 | 0
-0 1 | 0
-1 0 | 0
-1 1 | 1`;
-        break;
-      case "OR":
-        res = a || b;
-        exp = `OR gate: Output is 1 if at least one input is 1.\nFormula: A + B\nTruth Table:
-A B | Output
-0 0 | 0
-0 1 | 1
-1 0 | 1
-1 1 | 1`;
-        break;
-      case "XOR":
-        res = a !== b;
-        exp = `XOR gate: Output is 1 if inputs are different.\nFormula: A ⊕ B\nTruth Table:
-A B | Output
-0 0 | 0
-0 1 | 1
-1 0 | 1
-1 1 | 0`;
-        break;
-      case "NAND":
-        res = !(a && b);
-        exp = `NAND gate: Inverse of AND. Output is 0 only if both are 1.\nFormula: ¬(A • B)`;
-        break;
-      case "NOR":
-        res = !(a || b);
-        exp = `NOR gate: Inverse of OR. Output is 1 only if both are 0.\nFormula: ¬(A + B)`;
-        break;
-      default:
-        res = false;
-        exp = "Unknown gate.";
-    }
-
-    setGate(type);
-    setResult(res ? "1" : "0");
-    setSolution(exp);
+  const handleLogin = (u) => {
+    setUser(u);
+    setRoute('home');
   };
 
-  const handleReset = () => {
-    setInputA("");
-    setInputB("");
-    setGate("");
-    setResult("");
-    setSolution("");
+  const handleSignup = (u) => {
+    setUser(u);
+    setRoute('home');
+  };
+
+  const handleLogout = async () => {
+    setUser(null);
+    // keep the account stored; for a true logout you may want to clear user key
+    setRoute('login');
   };
 
   return (
-    <LinearGradient
-      colors={["#001a00", "#003300", "#00ff88"]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.background}
-    >
-      <ScrollView contentContainerStyle={styles.container}>
-        {/* HEADER */}
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.header}>GROUP 2</Text>
-            <Text style={styles.subHeaderWhite}>LOGIC GATES SOLVER</Text>
-            <Text style={styles.subHeaderWhite}>CPE 026-CPE41S3 - Emerging Technologies 3</Text>
-            <Text style={styles.subHeaderWhite}> </Text>
-          </View>
-          <TouchableOpacity onPress={() => setMenuVisible(true)}>
-            <Text style={styles.menuBtn}>☰</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* MAIN CARD */}
-        <View style={styles.card}>
-          <Text style={styles.label}>Input A:</Text>
-          <TextInput
-            style={styles.input}
-            keyboardType="numeric"
-            maxLength={1}
-            value={inputA}
-            onChangeText={setInputA}
-            placeholder="0 or 1"
-            placeholderTextColor="#ccc"
-          />
-
-          <Text style={styles.label}>Input B:</Text>
-          <TextInput
-            style={styles.input}
-            keyboardType="numeric"
-            maxLength={1}
-            value={inputB}
-            onChangeText={setInputB}
-            placeholder="0 or 1"
-            placeholderTextColor="#ccc"
-          />
-
-          <Text style={styles.subHeader}>Choose Logic Gate:</Text>
-          <View style={styles.gateContainer}>
-            {["AND", "OR", "XOR", "NAND", "NOR"].map((type) => (
-              <TouchableOpacity
-                key={type}
-                style={styles.button}
-                onPress={() => handleCompute(type)}
-              >
-                <Text style={styles.buttonText}>{type}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <Text style={styles.resultTitle}>Selected Gate: {gate || "-"}</Text>
-          <Text style={styles.result}>Output: {result || "-"}</Text>
-
-          <View style={styles.solutionBox}>
-            <Text style={styles.solutionHeader}>🧩 How it Works</Text>
-            <Text style={styles.solutionText}>
-              {solution ||
-                "Select a gate and enter 0 or 1 for Input A and B to see the output and explanation here."}
-            </Text>
-          </View>
-        </View>
-
-        {/* FOOTER */}
-        <Text style={styles.footer}>© 2025 Group 2 | CPE Mobile App Project</Text>
-
-        {/* MENU MODAL */}
-        <Modal
-          visible={menuVisible}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setMenuVisible(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>About Us</Text>
-              <Text style={styles.modalText}>
-                Members:
-                {"\n"}Ballesteros, Angelo
-                {"\n"}Delloson, Angelo Dan Renz
-                {"\n"}Gura, Cristine
-                {"\n"}Layco, Dwayne Ybrik
-                {"\n"}Roldan, John Era
-                {"\n"}Sembrero, Christian Dane
-                {"\n"}Verdejo, Cedric
-                {"\n\n"}Instructor:
-                {"\n"}Engr. Maria Rizette Sayo
-              </Text>
-              <TouchableOpacity style={styles.modalButton} onPress={handleReset}>
-                <Text style={styles.modalBtnText}>Reset Inputs</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalButton}
-                onPress={() => setMenuVisible(false)}
-              >
-                <Text style={styles.modalBtnText}>Close Menu</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
-      </ScrollView>
+    <LinearGradient colors={["#001a00", "#003300", "#00ff88"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.background}>
+      {route === 'login' && <Login onLogin={handleLogin} onSwitchToSignup={() => setRoute('signup')} />}
+      {route === 'signup' && <Signup onSignup={handleSignup} onSwitchToLogin={() => setRoute('login')} />}
+      {route === 'home' && (
+        <Home
+          user={user}
+          onLogout={handleLogout}
+          onShowHistory={() => setRoute('history')}
+          onShowAbout={() => setRoute('about')}
+        />
+      )}
+      {route === 'history' && <History onBack={() => setRoute('home')} user={user} />}
+      {route === 'about' && <About onBack={() => setRoute('home')} />}
     </LinearGradient>
   );
 }
